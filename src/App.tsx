@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
+import { getPhilippinesTodayIso } from './lib/dateCounter';
 import { BackupModal } from './components/BackupModal';
 import { CounterSection } from './components/CounterSection';
 import { FinalSection } from './components/FinalSection';
@@ -199,7 +200,7 @@ export function App() {
 
   // Letter handlers
   const handleUpdateLetter = (id: string, updates: Partial<LoveLetter>) => {
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getPhilippinesTodayIso();
     persistUpdate(
       (prev) => ({
         ...prev,
@@ -212,7 +213,7 @@ export function App() {
   };
 
   const handleAddLetter = (letter: Omit<LoveLetter, 'id' | 'updatedAt'>) => {
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getPhilippinesTodayIso();
     const created: LoveLetter = {
       ...letter,
       id: makeId('letter'),
@@ -345,7 +346,7 @@ export function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `benjamin-princess-mae-keepsake-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `benjamin-princess-mae-keepsake-${getPhilippinesTodayIso()}.json`;
     a.click();
     URL.revokeObjectURL(url);
     showToast('Keepsake backup downloaded!');

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Calendar, Check, Heart, Pencil, X } from 'lucide-react';
 import {
   calculateRelationshipDuration,
+  formatPhilippinesClock,
   formatReadableDate,
 } from '../lib/dateCounter';
 import { Reveal } from './Reveal';
@@ -103,7 +104,8 @@ export function CounterSection({ startDateIso, onUpdateStartDate }: CounterSecti
                   <span className="counter-since-badge">
                     <Calendar size={15} color="#9c4356" />
                     <span>
-                      Together since <strong>{formatReadableDate(startDateIso)}</strong>
+                      Together since <strong>{formatReadableDate(startDateIso)}</strong> • PH Time{' '}
+                      <strong>{formatPhilippinesClock(now)}</strong>
                     </span>
                   </span>
                   <button

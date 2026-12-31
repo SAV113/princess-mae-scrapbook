@@ -11,7 +11,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { formatReadableDate } from '../lib/dateCounter';
+import { formatReadableDate, getPhilippinesTodayIso } from '../lib/dateCounter';
 import type { MemoryItem } from '../types/scrapbook';
 import { Reveal } from './Reveal';
 
@@ -45,7 +45,7 @@ export function MemoriesSection({
   const [lightboxId, setLightboxId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<MemoryItem | null>(null);
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getPhilippinesTodayIso();
   const [form, setForm] = useState<MemoryFormState>({
     imageUrl: '',
     caption: '',

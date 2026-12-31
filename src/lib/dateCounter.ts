@@ -7,60 +7,91 @@ export interface RelationshipDuration {
   isFuture: boolean;
 }
 
-function daysInMonth(year: number, monthIndex: number): number {
-  return new Date(year, monthIndex + 1, 0).getDate();
+export const PH_TIME_ZONE = 'Asia/Manila';
+const PH_OFFSET_MS = 8 * 60 * 60 * 1000;
+
+export interface PhDateParts {
+  year: number;
+  monthIndex: number; // 0-11
+  day: number;
+  hours: number;
+  minutes: number;
+  seconds: number;
+  wallClockUtcMs: number;
 }
 
-function addCalendarMonths(base: Date, monthsToAdd: number): Date {
-  const totalMonths = base.getFullYear() * 12 + base.getMonth() + monthsToAdd;
+export function getPhilippinesDateParts(instant: Date = new Date()): PhDateParts {
+  const shifted = new Date(instant.getTime() + PH_OFFSET_MS);
+  return {
+    year: shifted.getUTCFullYear(),
+    monthIndex: shifted.getUTCMonth(),
+    day: shifted.getUTCDate(),
+    hours: shifted.getUTCHours(),
+    minutes: shifted.getUTCMinutes(),
+    seconds: shifted.getUTCSeconds(),
+    wallClockUtcMs: shifted.getTime(),
+  };
+}
+
+export function getPhilippinesTodayIso(instant: Date = new Date()): string {
+  const { year, monthIndex, day } = getPhilippinesDateParts(instant);
+  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export function formatPhilippinesClock(instant: Date = new Date()): string {
+  return instant.toLocaleTimeString('en-US', {
+    timeZone: PH_TIME_ZONE,
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+}
+
+function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+function addCalendarMonthsWallMs(
+  baseYear: number,
+  baseMonthIndex: number,
+  baseDay: number,
+  monthsToAdd: number,
+): number {
+  const totalMonths = baseYear * 12 + baseMonthIndex + monthsToAdd;
   const targetYear = Math.floor(totalMonths / 12);
   const targetMonth = ((totalMonths % 12) + 12) % 12;
-  const clampedDay = Math.min(base.getDate(), daysInMonth(targetYear, targetMonth));
-
-  return new Date(
-    targetYear,
-    targetMonth,
-    clampedDay,
-    base.getHours(),
-    base.getMinutes(),
-    base.getSeconds(),
-    base.getMilliseconds(),
-  );
+  const clampedDay = Math.min(baseDay, daysInMonth(targetYear, targetMonth));
+  return Date.UTC(targetYear, targetMonth, clampedDay, 0, 0, 0, 0);
 }
 
-export function parseLocalDateIso(isoDate: string): Date {
+function parseDateIsoParts(
+  isoDate: string,
+  fallbackNow: Date,
+): { year: number; monthIndex: number; day: number } {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
   if (!match) {
-    const now = new Date();
-    return new Date(now.getFullYear(), 10, 21, 0, 0, 0, 0);
+    const phNow = getPhilippinesDateParts(fallbackNow);
+    return { year: phNow.year, monthIndex: 10, day: 21 };
   }
-  const year = Number(match[1]);
-  const monthIndex = Number(match[2]) - 1;
-  const day = Number(match[3]);
-  return new Date(year, monthIndex, day, 0, 0, 0, 0);
-}
-
-function toWallClockUtcMs(date: Date): number {
-  return Date.UTC(
-    date.getFullYear(),
-    date.getMonth(),
-    date.getDate(),
-    date.getHours(),
-    date.getMinutes(),
-    date.getSeconds(),
-    date.getMilliseconds(),
-  );
+  return {
+    year: Number(match[1]),
+    monthIndex: Number(match[2]) - 1,
+    day: Number(match[3]),
+  };
 }
 
 export function calculateRelationshipDuration(
   startDateIso: string,
   now: Date = new Date(),
 ): RelationshipDuration {
-  const start = parseLocalDateIso(startDateIso);
-  const nowUtc = toWallClockUtcMs(now);
-  const startUtc = toWallClockUtcMs(start);
+  const start = parseDateIsoParts(startDateIso, now);
+  const phNow = getPhilippinesDateParts(now);
 
-  if (nowUtc < startUtc) {
+  const startWallMs = Date.UTC(start.year, start.monthIndex, start.day, 0, 0, 0, 0);
+  const nowWallMs = phNow.wallClockUtcMs;
+
+  if (nowWallMs < startWallMs) {
     return {
       months: 0,
       days: 0,
@@ -72,16 +103,16 @@ export function calculateRelationshipDuration(
   }
 
   let months =
-    (now.getFullYear() - start.getFullYear()) * 12 +
-    (now.getMonth() - start.getMonth());
+    (phNow.year - start.year) * 12 +
+    (phNow.monthIndex - start.monthIndex);
 
-  let anchor = addCalendarMonths(start, months);
-  if (toWallClockUtcMs(anchor) > nowUtc) {
+  let anchorWallMs = addCalendarMonthsWallMs(start.year, start.monthIndex, start.day, months);
+  if (anchorWallMs > nowWallMs) {
     months = Math.max(0, months - 1);
-    anchor = addCalendarMonths(start, months);
+    anchorWallMs = addCalendarMonthsWallMs(start.year, start.monthIndex, start.day, months);
   }
 
-  let remainingMs = Math.max(0, nowUtc - toWallClockUtcMs(anchor));
+  let remainingMs = Math.max(0, nowWallMs - anchorWallMs);
 
   const MS_PER_SECOND = 1000;
   const MS_PER_MINUTE = 60 * MS_PER_SECOND;
@@ -112,8 +143,9 @@ export function calculateRelationshipDuration(
 export function formatReadableDate(dateStr: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
   if (!match) return dateStr;
-  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0));
   return date.toLocaleDateString('en-US', {
+    timeZone: PH_TIME_ZONE,
     month: 'long',
     day: 'numeric',
     year: 'numeric',

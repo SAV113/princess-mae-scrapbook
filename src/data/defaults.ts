@@ -1,11 +1,11 @@
+import { getPhilippinesDateParts } from '../lib/dateCounter';
 import type { ScrapbookData } from '../types/scrapbook';
 
 export function getDefaultNov21Iso(reference: Date = new Date()): string {
-  const thisYearNov21 = new Date(reference.getFullYear(), 10, 21, 0, 0, 0, 0);
-  const year =
-    reference.getTime() >= thisYearNov21.getTime()
-      ? reference.getFullYear()
-      : reference.getFullYear() - 1;
+  const ph = getPhilippinesDateParts(reference);
+  const onOrAfterNov21 =
+    ph.monthIndex > 10 || (ph.monthIndex === 10 && ph.day >= 21);
+  const year = onOrAfterNov21 ? ph.year : ph.year - 1;
   return `${year}-11-21`;
 }
 
