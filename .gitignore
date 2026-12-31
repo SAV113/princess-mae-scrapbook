@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+.env.local
+*.tsbuildinfo
+scrapbook-data
+public/seed-state.json
+public/seed-uploads
+.DS_Store
